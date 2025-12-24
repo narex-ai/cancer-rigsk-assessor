@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  ng12-assessor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ng12-cancer-assessor
+    ports:
+      - "8000:8000"
+    environment:
+      - GOOGLE_CLOUD_PROJECT=${GOOGLE_CLOUD_PROJECT}
+      - GOOGLE_CLOUD_LOCATION=${GOOGLE_CLOUD_LOCATION:-us-central1}
+      - GOOGLE_APPLICATION_CREDENTIALS=${GOOGLE_APPLICATION_CREDENTIALS:-}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-1.5-flash-001}
+      - EMBEDDING_MODEL=${EMBEDDING_MODEL:-all-MiniLM-L6-v2}
+      - COLLECTION_NAME=${COLLECTION_NAME:-ng12_guidelines}
+      - CHUNK_SIZE=${CHUNK_SIZE:-1000}
+      - CHUNK_OVERLAP=${CHUNK_OVERLAP:-200}
+      - TOP_K_RESULTS=${TOP_K_RESULTS:-5}
+    volumes:
+      # Persist vector database
+      - ng12_vector_db:/app/data/vector_db
+      # Mount PDF for ingestion (optional, can be built into image)
+      - ./data/suspected-cancer-recognition-and-referral-pdf-1837268071621.pdf:/app/data/suspected-cancer-recognition-and-referral-pdf-1837268071621.pdf:ro
+      # Mount GCP credentials (if using service account)
+      - ${GOOGLE_APPLICATION_CREDENTIALS:-/dev/null}:/app/credentials.json:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+volumes:
+  ng12_vector_db:
+    driver: local
+
